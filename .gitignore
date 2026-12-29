@@ -1,0 +1,6 @@
+ Manifest.toml
+*.pdf
+*.png
+*.mp4
+.cache/
+/results

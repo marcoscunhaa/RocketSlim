@@ -1,0 +1,9 @@
+# EXEMPLO FICTÍCIO — apenas para demonstrar a configuração.
+# Massa seca do foguete NÃO inclui o motor carregado.
+dry_mass_kg = 1.20
+initial_altitude_m = 0.0
+initial_velocity_m_s = 0.0
+gravity_m_s2 = 9.80665
+max_time_s = 120.0
+relative_tolerance = 1e-9
+absolute_tolerance = 1e-9

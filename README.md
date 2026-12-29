@@ -1,0 +1,101 @@
+# RocketSim
+
+Motor de simulação e análise de voo de foguetes, escrito em Julia. Este repositório está sendo construído por etapas; a versão `0.1.0` implementa somente a **Etapa 1: voo vertical 1D, motor `.eng`, massa variável e validação analítica**.
+
+> **Segurança e escopo:** projeto educacional de simulação. Não contém instruções de fabricação de motores ou propelentes. Use curvas de motores comerciais obtidas de fontes legítimas. O motor incluído é explicitamente fictício e serve apenas para testar o software.
+
+## Requisitos
+
+- Julia 1.10 ou superior (recomendado; não validado nesta sessão)
+- Dependência: DifferentialEquations.jl
+
+## Instalação e execução
+
+Na raiz do projeto:
+
+```sh
+julia --project=. -e 'using Pkg; Pkg.instantiate()'
+julia --project=. examples/vertical_flight.jl
+julia --project=. -e 'using Pkg; Pkg.test()'
+```
+
+## Entradas
+
+- `examples/rocket.toml`: configuração ilustrativa. `dry_mass_kg` é a massa seca do foguete **sem o motor carregado**.
+- `data/motors/EXEMPLO_FICTICIO.eng`: curva inventada, não representa produto comercial.
+- Para dados reais, obtenha o `.eng` publicado pelo fabricante ou no ThrustCurve.org e mantenha a atribuição/origem junto ao arquivo.
+
+O parser usa o formato RASP `.eng`: diâmetro/comprimento em mm; massas de propelente e motor carregado em g; curva em segundos e newtons. A massa do invólucro é calculada como massa carregada menos massa de propelente.
+
+## Física da Etapa 1
+
+O foguete é aproximado por uma partícula que se move somente no eixo vertical. O estado é `u = [h, v]`:
+
+- `dh/dt = v`
+- `dv/dt = T(t)/m(t) - g`
+- `m(t) = m_seca_foguete + m_invólucro_motor + m_propelente_restante(t)`
+
+O empuxo é interpolado linearmente entre os pontos do `.eng`. O propelente restante é estimado pela fração do impulso acumulado da curva, assumindo vazão mássica proporcional ao empuxo (velocidade efetiva de exaustão constante). Essa aproximação é explicitada porque o `.eng` não fornece diretamente uma série temporal de massa.
+
+A gravidade é constante (`9.80665 m/s²` por padrão). Arrasto, vento, rotação terrestre, variação de gravidade e paraquedas ainda não fazem parte desta etapa. O evento de apogeu ocorre quando a velocidade vertical cruza zero de cima para baixo; o fim da queima é conhecido pelo último tempo da curva do motor.
+
+## Testes
+
+Os testes integram numericamente a queda livre e o lançamento vertical sem arrasto e comparam com as soluções fechadas:
+
+- `h(t) = h₀ + v₀t - ½gt²`
+- `v(t) = v₀ - gt`
+- para lançamento a partir do solo, `h_apogeu = v₀²/(2g)`.
+
+Também verificam parser, interpolação de empuxo, consumo de propelente e término no apogeu.
+
+## Estrutura
+
+```text
+src/       motor e dinâmica vertical
+viz/       reservado para visualização (etapa 4/7)
+report/    reservado para relatório (etapa 6)
+data/      curvas de motor e dados de entrada
+examples/  execuções demonstrativas
+test/      testes automatizados
+```
+
+## Limitações conhecidas da Etapa 1
+
+1. Modelo 1D: não calcula deslocamento horizontal nem atitude.
+2. Sem arrasto e sem vento: o apogeu será superestimado em relação a um voo real.
+3. Massa consumida estimada a partir do impulso acumulado; não substitui telemetria de massa/vazão do fabricante.
+4. A curva `.eng` é tratada como a curva de empuxo de referência, sem dispersão do motor.
+5. O exemplo de motor e os valores do exemplo são fictícios.
+
+## Roadmap
+
+1. Voo vertical e testes analíticos (implementado nesta entrega).
+2. Arrasto, atmosfera e paraquedas.
+3. Clima NASA POWER, vento e dinâmica 3D.
+4. Métricas e gráficos CairoMakie.
+5. Monte Carlo e sensibilidade.
+6. Relatório Quarto/Typst.
+7. Animação GLMakie.
+
+A arquitetura será estendida posteriormente para a simulação multiestágio do Saturn V, sem implementar essa missão nesta fase.
+
+
+## Interface e gráficos — atualização visual da Etapa 1
+
+O RocketSim agora inclui duas camadas de visualização, ambas em Julia:
+- **GLMakie:** dashboard desktop para acompanhar os resultados da simulação.
+- **CairoMakie:** exportação de gráficos científicos em PNG.
+
+### Instalar dependências
+Na raiz do projeto, execute `julia --project=. -e "using Pkg; Pkg.instantiate()"`. A primeira instalação do GLMakie pode demorar por causa da compilação das dependências gráficas.
+
+### Abrir a interface desktop
+Execute `julia --project=. examples/dashboard.jl`. O dashboard apresenta apogeu, tempo até apogeu, velocidade máxima, massa inicial, altitude × tempo, velocidade × tempo, empuxo × tempo e uma representação 3D da trajetória vertical.
+
+**Limitação explícita da Etapa 1:** a trajetória ainda é unidimensional. O painel 3D representa o eixo vertical Z; não significa que vento ou movimento lateral já estejam simulados. Esses recursos entram na Etapa 3.
+
+### Exportar gráficos científicos
+Execute `julia --project=. examples/export_plots.jl`. Os PNGs são salvos em `results/plots/`: `altitude_tempo.png`, `velocidade_tempo.png`, `aceleracao_tempo.png` e `forcas_tempo.png`.
+
+A interface não altera o motor numérico. A Etapa 1 continua sendo um modelo de ponto de massa vertical, com empuxo interpolado da curva `.eng`, massa variável, gravidade constante e sem arrasto/vento. O motor `EXEMPLO_FICTICIO.eng` é fictício e serve apenas para demonstração e testes.
