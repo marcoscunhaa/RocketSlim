@@ -41,9 +41,34 @@ function vacuum_solution(t_s::Real, y0_m::Real, v0_m_s::Real, g_m_s2::Real=G0_M_
             Float64(v0_m_s) - Float64(g_m_s2)*t)
 end
 
+"""First instant at which thrust exceeds weight, or `nothing` if it never does.
+Thrust is linear between curve points and mass only decreases, so each segment is
+sampled and the first crossing is refined by bisection."""
+function liftoff_time(motor::MotorCurve, mass_at, g_m_s2::Float64; samples::Int=100)
+    net(t) = thrust_at(motor, t) - mass_at(t) * g_m_s2
+    net(0.0) > 0 && return 0.0
+    previous = 0.0
+    for i in 1:length(motor.times_s)-1
+        for t in range(motor.times_s[i], motor.times_s[i+1]; length=samples+1)
+            if net(t) > 0
+                lo, hi = previous, t
+                for _ in 1:60
+                    mid = (lo + hi) / 2
+                    net(mid) > 0 ? (hi = mid) : (lo = mid)
+                end
+                return hi
+            end
+            previous = t
+        end
+    end
+    return nothing
+end
+
 """Simulate vertical powered ascent and coast to apogee.
 The rocket is a point mass; gravity is constant; aerodynamic drag and wind are
 intentionally omitted in Stage 1. `dry_mass_kg` excludes the loaded motor.
+A rocket starting at rest is held on the pad until thrust exceeds weight; an
+`ArgumentError` is thrown if that never happens.
 Returns the DifferentialEquations solution and calculated event/flight metrics.
 Units: SI (m, s, kg, N, m/s, m/s²)."""
 function simulate_vertical(motor::MotorCurve, cfg::VerticalConfig)
@@ -52,32 +77,47 @@ function simulate_vertical(motor::MotorCurve, cfg::VerticalConfig)
     cfg.max_time_s > motor.burn_time_s || throw(ArgumentError("max_time_s deve exceder a queima"))
     motor_casing_kg = motor.loaded_mass_kg - motor.propellant_mass_kg
     mass_at(t) = cfg.dry_mass_kg + motor_casing_kg + remaining_propellant(motor, t)
+    # Only a rocket at rest is held on the pad; a nonzero initial velocity means it is already moving.
+    liftoff_s = 0.0
+    if cfg.initial_velocity_m_s == 0
+        liftoff_s = liftoff_time(motor, mass_at, cfg.gravity_m_s2)
+        liftoff_s === nothing &&
+            throw(ArgumentError("O foguete não decola: o empuxo nunca supera o peso"))
+    end
     function rhs!(du, u, p, t)
-        du[1] = u[2]
-        du[2] = thrust_at(motor, t) / mass_at(t) - cfg.gravity_m_s2
+        if t < liftoff_s
+            du[1] = 0.0
+            du[2] = 0.0
+        else
+            du[1] = u[2]
+            du[2] = thrust_at(motor, t) / mass_at(t) - cfg.gravity_m_s2
+        end
         return nothing
     end
     u0 = [cfg.initial_altitude_m, cfg.initial_velocity_m_s]
     prob = ODEProblem(rhs!, u0, (0.0, cfg.max_time_s))
-    apogee_time = Ref(NaN)
-    apogee_cb = ContinuousCallback(
-        (u, t, integrator) -> (t < motor.burn_time_s ? 1.0 : u[2]),
-        integrator -> begin
-            if integrator.t > 0 && integrator.u[2] <= 0
-                apogee_time[] = integrator.t
-                terminate!(integrator)
-            end
-        end;
+    # Every velocity downcrossing is saved; only one after burnout ends the flight.
+    peak_cb = ContinuousCallback(
+        (u, t, integrator) -> u[2],
+        nothing,
+        integrator -> integrator.t >= motor.burn_time_s && terminate!(integrator);
         save_positions = (true, true)
     )
+    # Covers a rocket that is already descending when the motor burns out.
+    descending_cb = DiscreteCallback(
+        (u, t, integrator) -> t >= motor.burn_time_s && u[2] <= 0,
+        terminate!
+    )
     sol = solve(prob, Tsit5(); reltol=cfg.relative_tolerance,
-                abstol=cfg.absolute_tolerance, callback=apogee_cb,
-                tstops=[motor.burn_time_s], dense=true)
+                abstol=cfg.absolute_tolerance,
+                callback=CallbackSet(peak_cb, descending_cb),
+                tstops=vcat(motor.times_s, liftoff_s), dense=true)
     apogee_idx = argmax(sol[1, :])
     return (solution=sol,
             burn_time_s=motor.burn_time_s,
-            apogee_time_s=isfinite(apogee_time[]) ? apogee_time[] : sol.t[apogee_idx],
-            apogee_altitude_m=maximum(sol[1, :]),
+            liftoff_time_s=liftoff_s,
+            apogee_time_s=sol.t[apogee_idx],
+            apogee_altitude_m=sol[1, apogee_idx],
             apogee_velocity_m_s=sol[2, end],
             initial_mass_kg=mass_at(0.0),
             burnout_mass_kg=mass_at(motor.burn_time_s),
@@ -91,5 +131,3 @@ function vacuum_problem(y0_m::Float64, v0_m_s::Float64, g_m_s2::Float64, t_end_s
     p = (gravity_m_s2=g_m_s2,)
     return ODEProblem(vacuum_rhs!, [y0_m, v0_m_s], (0.0, t_end_s), p)
 end
-
-export vacuum_rhs!, vacuum_problem

@@ -35,7 +35,7 @@ O foguete é aproximado por uma partícula que se move somente no eixo vertical.
 - `dv/dt = T(t)/m(t) - g`
 - `m(t) = m_seca_foguete + m_invólucro_motor + m_propelente_restante(t)`
 
-O empuxo é interpolado linearmente entre os pontos do `.eng`. O propelente restante é estimado pela fração do impulso acumulado da curva, assumindo vazão mássica proporcional ao empuxo (velocidade efetiva de exaustão constante). Essa aproximação é explicitada porque o `.eng` não fornece diretamente uma série temporal de massa.
+O foguete em repouso permanece na rampa até o empuxo superar o peso; se isso nunca acontecer, a simulação retorna um erro. O empuxo é interpolado linearmente entre os pontos do `.eng`, e o ponto inicial `(0, 0)` é inserido quando o arquivo o omite. O propelente restante é estimado pela fração do impulso acumulado da curva, assumindo vazão mássica proporcional ao empuxo (velocidade efetiva de exaustão constante). Essa aproximação é explicitada porque o `.eng` não fornece diretamente uma série temporal de massa.
 
 A gravidade é constante (`9.80665 m/s²` por padrão). Arrasto, vento, rotação terrestre, variação de gravidade e paraquedas ainda não fazem parte desta etapa. O evento de apogeu ocorre quando a velocidade vertical cruza zero de cima para baixo; o fim da queima é conhecido pelo último tempo da curva do motor.
 

@@ -11,7 +11,9 @@ function save_stage1_plots(result, motor::MotorCurve; output_dir::AbstractString
     mass = [result.dry_mass_kg + result.motor_casing_mass_kg + remaining_propellant(motor, ti) for ti in t]
     thrust = [thrust_at(motor, ti) for ti in t]
     weight = mass .* result.gravity_m_s2
-    acceleration = thrust ./ mass .- result.gravity_m_s2
+    # On the pad the rocket is held, so its acceleration is zero.
+    acceleration = [ti < result.liftoff_time_s ? 0.0 : thrust[i] / mass[i] - result.gravity_m_s2
+                    for (i, ti) in enumerate(t)]
 
     f1 = Figure(size=(1200, 720))
     a1 = Axis(f1[1, 1], title="RocketSim — Altitude por tempo", xlabel="Tempo (s)", ylabel="Altitude (m)")
