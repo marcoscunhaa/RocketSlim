@@ -20,7 +20,9 @@ end
 
 """Parse a RASP `.eng` file. Header masses are conventionally in grams and
 geometry in millimetres; curve columns are time (s) and thrust (N).
-The parser accepts comments/blank lines and rejects malformed or nonphysical data."""
+The parser accepts comments/blank lines and rejects malformed or nonphysical data.
+RASP curves may omit the initial point: when the first time is positive, `(0, 0)`
+is inserted so that the first ramp counts towards thrust and total impulse."""
 function load_eng(path::AbstractString)::MotorCurve
     lines = readlines(path)
     header = nothing
@@ -40,6 +42,8 @@ function load_eng(path::AbstractString)::MotorCurve
     end
     header === nothing && error("Arquivo .eng vazio: $path")
     length(points) >= 2 || error("A curva do motor precisa de pelo menos 2 pontos.")
+    first(points)[1] >= 0 || error("Tempos do .eng não podem ser negativos.")
+    first(points)[1] > 0 && pushfirst!(points, (0.0, 0.0))
     times = first.(points)
     thrust = last.(points)
     all(diff(times) .> 0) || error("Os tempos do .eng devem ser estritamente crescentes.")
