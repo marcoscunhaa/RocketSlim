@@ -172,4 +172,20 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
         ranked, failed = rank_sites(card; fetcher=fake)
         @test length(ranked) == 2 && length(failed) == 4
     end
+
+    @testset "Orbital: Falcon 1 voo 4" begin
+        @test ussa(0.0).rho ≈ 1.225 atol=1e-3
+        @test ussa(100e3).rho ≈ 5.604e-7 rtol=1e-6
+        r = RocketSim.R_EARTH + 400e3
+        circular = orbit_apsides(0.0, r, sqrt(RocketSim.MU_EARTH / r), 0.0)
+        @test circular.perigee_m ≈ 400e3 atol=50
+        @test circular.apogee_m ≈ 400e3 atol=50
+        m = fly_orbital(load_vehicle(joinpath(ROOT, "data", "veiculos", "falcon1_voo4.toml")))
+        @test m.liftoff_mass_kg ≈ 27743
+        @test m.reached
+        @test m.orbit.perigee_m ≈ 330e3 rtol=0.05
+        @test m.orbit.apogee_m ≈ 650e3 rtol=0.05
+        @test m.reserve_kg > 0
+        @test issorted(m.telemetry.time_s)
+    end
 end

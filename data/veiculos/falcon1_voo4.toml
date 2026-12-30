@@ -1,0 +1,43 @@
+# Falcon 1, voo 4 (28/09/2008), primeira chegada à órbita. SI: kg, N, s, m.
+# [G] Falcon 1 Payload User's Guide Rev 7   https://spacex.com.pl/files/2017-10/falcon1usersguide.pdf
+# [T] Spaceflight Now, timeline do voo 4    https://spaceflightnow.com/falcon/004/080927timeline.html
+# [W] https://en.wikipedia.org/wiki/Falcon_1_Flight_4
+# [H] hipótese do modelo: valor não encontrado nas fontes
+[veiculo]
+nome = "Falcon 1 (voo 4)"
+comprimento_m = 21.3          # [G] 70 ft
+diametro_m = 1.68             # [G] 5,5 ft
+massa_carga_kg = 165.0        # [W]
+massa_coifa_kg = 145.0        # [G] 320 lb
+ejecao_coifa_s = 195.0        # [T]
+raio_nariz_m = 0.30           # [H] usado só no aquecimento
+
+[[estagio]]
+nome = "1º estágio (Merlin 1C)"
+massa_seca_kg = 1361.0        # [G] 3000 lb
+propelente_kg = 21491.0       # [G] 47 380 lb
+empuxo_nivel_mar_N = 347000.0 # [G] 78 000 lbf
+isp_vacuo_s = 300.0           # [G]
+queima_s = 157.0              # [T] MECO real (entrada, não é previsão)
+
+[[estagio]]
+nome = "2º estágio (Kestrel)"
+massa_seca_kg = 544.0         # [G] 1200 lb
+propelente_kg = 4037.0        # [G] 8900 lb
+empuxo_vacuo_N = 30700.0      # [G] 6900 lbf
+isp_vacuo_s = 317.0           # [G]
+ignicao_apos_meco_s = 8.0     # [T] 2:45 - 2:37
+
+[orbita]                      # órbita após a primeira queima [W]
+perigeu_km = 330.0
+apogeu_km = 650.0
+
+[local]                       # Ilha Omelek, Kwajalein (aprox.)
+latitude = 9.05
+longitude = 167.74
+
+[voo_real]                    # [T], segundos após a decolagem
+mach1_s = 54.0
+maxq_s = 68.0
+linha_100km_s = 168.0
+seco_s = 579.0

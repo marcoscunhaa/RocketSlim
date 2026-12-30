@@ -121,3 +121,11 @@ julia --project=. examples/analyze.jl data/cards/exemplo.toml --vento=4   # sem 
 ```
 
 Gera em `results/analise/` o relatório, a telemetria (CSV) e um GIF animado. `--locais` compara locais candidatos com a previsão do Open-Meteo (precisa de internet) e não substitui autorização de lançamento. Modelos, referências e limitações: [docs/MODELOS.md](docs/MODELOS.md).
+
+## Voo orbital (Falcon 1, dados reais)
+
+```sh
+julia --project=. examples/orbital.jl
+```
+
+Simula os dois estágios do Falcon 1 (voo 4) até a órbita, compara os eventos com o voo real e gera relatório, CSV e GIF em `results/orbital/`. Para outro foguete de dois estágios, copie `data/veiculos/falcon1_voo4.toml` e troque os dados. Veja [docs/MODELOS.md](docs/MODELOS.md).
