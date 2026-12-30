@@ -99,3 +99,11 @@ Execute `julia --project=. examples/dashboard.jl`. O dashboard apresenta apogeu,
 Execute `julia --project=. examples/export_plots.jl`. Os PNGs são salvos em `results/plots/`: `altitude_tempo.png`, `velocidade_tempo.png`, `aceleracao_tempo.png` e `forcas_tempo.png`.
 
 A interface não altera o motor numérico. A Etapa 1 continua sendo um modelo de ponto de massa vertical, com empuxo interpolado da curva `.eng`, massa variável, gravidade constante e sem arrasto/vento. O motor `EXEMPLO_FICTICIO.eng` é fictício e serve apenas para demonstração e testes.
+
+## Interface interativa
+
+```sh
+julia --project=. examples/app.jl
+```
+
+Permite escolher o motor, a gravidade (Terra, Marte ou Lua), a massa seca, a altitude e a velocidade iniciais, com resultados e gráficos atualizados na hora. É possível fixar um voo como referência para comparar e salvar os gráficos (PNG) ou os dados (CSV) em `results/`. Para usar outros motores, coloque os arquivos `.eng` em `data/motors/` e abra a interface novamente. O programa continua rodando até a janela ser fechada.
