@@ -61,7 +61,7 @@ Integrate the ascent for steering parameters `(kick_deg, a, b)`: a pitch kick fo
 by a gravity turn in stage 1, then linear tangent steering `tan(pitch) = a + b·τ` in stage 2.
 Stage 2 cuts off when the orbital energy of the target orbit is reached.
 """
-function ascent(v, kick_deg, a, b; wind_east=h -> 0.0, dense=false)
+function ascent(v, kick_deg, a, b; wind_east=h -> 0.0, air_model=ussa, dense=false)
     veh, (s1, s2), orbit = v["veiculo"], v["estagio"], v["orbita"]
     g0 = 9.80665
     mdot1 = s1["propelente_kg"] / s1["queima_s"]
@@ -92,7 +92,7 @@ function ascent(v, kick_deg, a, b; wind_east=h -> 0.0, dense=false)
     function propulsion(u, t, phase)
         h, up, east, rvx, rvy, speed = relative(u)
         if phase == 1
-            thrust = vac1 - exit_area * ussa(h).p
+            thrust = vac1 - exit_area * air_model(h).p
             if t < 6.0
                 dir = up
             elseif t < 20.0 || speed < 1
@@ -110,7 +110,7 @@ function ascent(v, kick_deg, a, b; wind_east=h -> 0.0, dense=false)
     end
     function rhs!(du, u, phase, t)
         h, up, east, rvx, rvy, speed = relative(u)
-        air = ussa(max(h, 0.0))
+        air = air_model(max(h, 0.0))
         thrust, dir, flow = propulsion(u, t, phase)
         cd = interpolate(CD_MACH..., speed / air.a)
         drag = 0.5 * air.rho * speed * cd * area
@@ -143,15 +143,15 @@ function ascent(v, kick_deg, a, b; wind_east=h -> 0.0, dense=false)
         (cutoff || sol.t[end] < t1 - 1e-6) && break
     end
     return (; segments, state=u, t_end=segments[end].sol.t[end], cutoff, meco, ignition, m0,
-            relative, propulsion, target_energy)
+            relative, propulsion, air_model, target_energy)
 end
 
 """Find the steering that injects at perigee with zero radial speed (Nelder–Mead)."""
-function solve_guidance(v; wind_east=h -> 0.0, iterations=600)
+function solve_guidance(v; wind_east=h -> 0.0, air_model=ussa, iterations=600)
     target_h = 1000 * v["orbita"]["perigeu_km"]
     s2 = v["estagio"][2]
     function cost(p)
-        f = ascent(v, p...; wind_east)
+        f = ascent(v, p...; wind_east, air_model)
         x, y, vx, vy, m = f.state
         r = hypot(x, y)
         h, vr = r - R_EARTH, (x*vx + y*vy) / r
@@ -204,9 +204,9 @@ end
 
 Solve the guidance, fly the mission and compare it with the real timeline when present.
 """
-function fly_orbital(v; wind_east=h -> 0.0, dt=0.5)
-    p = solve_guidance(v; wind_east)
-    f = ascent(v, p...; wind_east, dense=true)
+function fly_orbital(v; wind_east=h -> 0.0, air_model=ussa, dt=0.5)
+    p = solve_guidance(v; wind_east, air_model)
+    f = ascent(v, p...; wind_east, air_model, dense=true)
     s1, s2 = v["estagio"]
     n_t = Float64[]
     names = (:time_s, :altitude_km, :downrange_km, :speed_m_s, :inertial_speed_m_s, :acceleration_g,
@@ -222,7 +222,7 @@ function fly_orbital(v; wind_east=h -> 0.0, dt=0.5)
             push!(n_t, t)
             u = sol(t)
             h, up, east, rvx, rvy, speed = f.relative(u)
-            air = ussa(max(h, 0.0))
+            air = f.air_model(max(h, 0.0))
             thrust, dir, flow = f.propulsion(u, t, seg.phase)
             drag = 0.5 * air.rho * speed^2 * interpolate(CD_MACH..., speed / air.a) * π * v["veiculo"]["diametro_m"]^2 / 4
             # Sensed (non-gravitational) acceleration, what an accelerometer reads.
@@ -271,4 +271,16 @@ function orbital_report(m)
         println(io, "\nO MECO ($(r(m.events.meco_s, 0)) s) é dado de entrada e a órbita é o alvo da guiagem: nenhum dos dois conta como validação.")
     end
     return String(take!(io))
+end
+
+"""Wind and air model of a weather profile for the orbital ascent; standard above its top."""
+function orbital_weather(a::Atmosphere)
+    top = a.altitude_m[end] - a.site_elevation_m
+    wind(h) = h <= top ? interpolate(a.altitude_m, a.wind_east_m_s, a.site_elevation_m + h) : 0.0
+    function air(h)
+        h > top && return ussa(h)
+        x = air_at(a, a.site_elevation_m + h)
+        return (rho=x.density_kg_m3, p=x.pressure_Pa, a=speed_of_sound(x.temperature_K))
+    end
+    return (wind_east=wind, air_model=air)
 end

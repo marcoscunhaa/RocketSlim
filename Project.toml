@@ -8,6 +8,8 @@ CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 DifferentialEquations = "0c46a032-eb83-5123-abaf-570d42b7fbaa"
 GLMakie = "e9467ef8-e4e7-5192-8a1a-b1aee30e663a"
 Downloads = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
+Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+Sockets = "6462fe0b-24de-5631-8697-dd941f90decc"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 

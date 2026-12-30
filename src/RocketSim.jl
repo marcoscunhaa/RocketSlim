@@ -2,6 +2,7 @@ module RocketSim
 
 using DifferentialEquations
 using TOML
+using Dates
 
 include("motor.jl")
 include("vertical.jl")
@@ -19,5 +20,6 @@ export Atmosphere, standard_atmosphere, air_at, parse_openmeteo, fetch_openmeteo
 export LaunchCard, load_card, stability, drag_coefficient_at, flutter_speed, fly_mission, write_telemetry, mission_report
 export LaunchSite, LAUNCH_SITES, rank_sites
 export load_vehicle, fly_orbital, orbital_report, orbit_apsides, ussa
+export fetch_weather, extend_standard, orbital_weather
 
 end # module

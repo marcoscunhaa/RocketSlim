@@ -4,6 +4,17 @@ Motor de simulação e análise de voo de foguetes, escrito em Julia. Este repos
 
 > **Segurança e escopo:** projeto educacional de simulação. Não contém instruções de fabricação de motores ou propelentes. Use curvas de motores comerciais obtidas de fontes legítimas. O motor incluído é explicitamente fictício e serve apenas para testar o software.
 
+## Comece por aqui: aplicativo no navegador
+
+```sh
+julia --project=. -e "using Pkg; Pkg.instantiate()"
+julia --project=. web/server.jl
+```
+
+Abra <http://127.0.0.1:8050>, envie a carta de lançamento (`.toml`) e, se quiser, o motor (`.eng`), ou use um exemplo. O programa busca o clima do local e da data, simula e mostra telemetria animada, trajetória, verificações, o efeito do clima e, para o Falcon 1, a comparação com o voo real. O servidor só aceita conexões do próprio computador.
+
+Na carta, o local e a data ficam em `[lancamento]` (ou `[local]` nos veículos orbitais): `latitude`, `longitude` e `data_hora = "AAAA-MM-DDTHH:MM"` (hora local). A previsão alcança 15 dias à frente; antes de 2022 há vento apenas perto do solo.
+
 ## Requisitos
 
 - Julia 1.10 ou superior (recomendado; não validado nesta sessão)

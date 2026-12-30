@@ -1,4 +1,6 @@
 using Test
+using Dates
+include(joinpath(@__DIR__, "..", "web", "server.jl"))
 using RocketSim
 using DifferentialEquations
 
@@ -187,5 +189,27 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
         @test m.orbit.apogee_m ≈ 650e3 rtol=0.05
         @test m.reserve_kg > 0
         @test issorted(m.telemetry.time_s)
+    end
+
+    @testset "Clima por data e aplicativo web" begin
+        today = RocketSim.Date(2026, 12, 30)
+        url(y, m, d) = RocketSim.weather_url(-5.9, -35.2, DateTime(y, m, d, 9); today)
+        @test url(2026, 12, 31)[2] == :previsao
+        @test url(2024, 3, 1)[2] == :arquivo
+        @test url(2008, 9, 29)[2] == :era5
+        @test !occursin("forecast_hours", url(2026, 12, 31)[1])
+        @test_throws ArgumentError url(2027, 6, 1)
+
+        offline(args...) = error("sem rede")
+        data, _ = RocketSimWeb.analyze(Dict{String,Any}("example" => "sondagem", "latitude" => "-5.9",
+            "longitude" => "-35.2", "when" => "2026-12-31T09:00"); fetcher=offline)
+        @test data["kind"] == "sondagem"
+        @test any(contains("indisponível"), data["warnings"])
+        @test !isempty(RocketSim.JSON.json(data))
+        @test_throws ArgumentError RocketSimWeb.analyze(Dict{String,Any}())
+        @test_throws ArgumentError RocketSimWeb.analyze(Dict{String,Any}("card" => "[["))
+        card = replace(read(joinpath(ROOT, "data", "cards", "exemplo.toml"), String),
+                       "EXEMPLO_FICTICIO_K.eng" => "../../Project.toml")
+        @test_throws ArgumentError RocketSimWeb.analyze(Dict{String,Any}("card" => card))
     end
 end
