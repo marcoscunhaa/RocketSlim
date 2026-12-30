@@ -51,11 +51,11 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
     end
 
     # Writes a temporary .eng so that the real parser is exercised too.
-    function motor_from(prop_g, total_g, points)
+    function motor_from(prop_kg, total_kg, points)
         mktempdir() do dir
             path = joinpath(dir, "teste.eng")
             open(path, "w") do io
-                println(io, "TESTE 24 100 P $prop_g $total_g")
+                println(io, "TESTE 24 100 P $prop_kg $total_kg")
                 foreach(p -> println(io, p[1], " ", p[2]), points)
             end
             load_eng(path)
@@ -64,7 +64,7 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
 
     @testset "Simulador x solução fechada: empuxo e massa constantes" begin
         F, tb, m, g = 30.0, 2.0, 1.0, 9.80665
-        motor = motor_from(1e-6, 1e-6, [(0.0, F), (tb, F)])
+        motor = motor_from(1e-9, 1e-9, [(0.0, F), (tb, F)])
         result = simulate_vertical(motor, VerticalConfig(dry_mass_kg=m))
         a = F/m - g
         @test result.apogee_altitude_m ≈ a*tb^2/2 + (a*tb)^2/(2g) rtol=1e-6
@@ -73,7 +73,7 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
 
     @testset "Simulador x equação do foguete: massa variável" begin
         F, tb, g = 40.0, 2.0, 9.80665
-        motor = motor_from(200, 200, [(0.0, F), (tb, F)])
+        motor = motor_from(0.2, 0.2, [(0.0, F), (tb, F)])
         result = simulate_vertical(motor, VerticalConfig(dry_mass_kg=1.0))
         ve = F*tb/0.2
         v_burnout = ve*log(1.2/1.0) - g*tb
@@ -82,7 +82,7 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
 
     @testset "Decolagem só quando o empuxo supera o peso" begin
         g = 9.80665
-        motor = motor_from(1e-6, 1e-6, [(0.0, 0.0), (1.0, 20.0), (2.0, 20.0)])
+        motor = motor_from(1e-9, 1e-9, [(0.0, 0.0), (1.0, 20.0), (2.0, 20.0)])
         result = simulate_vertical(motor, VerticalConfig(dry_mass_kg=1.0))
         @test result.liftoff_time_s ≈ g/20 atol=1e-6
         @test minimum(result.solution[1, :]) >= 0
@@ -91,14 +91,14 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
     end
 
     @testset "Pico durante a queima não vira apogeu no burnout" begin
-        motor = motor_from(1e-6, 1e-6, [(0.0, 40.0), (0.5, 40.0), (0.6, 0.0), (6.0, 0.0)])
+        motor = motor_from(1e-9, 1e-9, [(0.0, 40.0), (0.5, 40.0), (0.6, 0.0), (6.0, 0.0)])
         result = simulate_vertical(motor, VerticalConfig(dry_mass_kg=1.0))
         @test 0.6 < result.apogee_time_s < 6.0
         @test result.solution(result.apogee_time_s)[2] ≈ 0.0 atol=1e-5
     end
 
     @testset ".eng sem o ponto (0, 0)" begin
-        motor = motor_from(10, 20, [(0.1, 30.0), (1.0, 0.0)])
+        motor = motor_from(0.01, 0.02, [(0.1, 30.0), (1.0, 0.0)])
         @test motor.times_s[1] == 0.0
         @test thrust_at(motor, 0.05) ≈ 15.0
         @test motor.cumulative_impulse_Ns[end] ≈ 0.5*0.1*30 + 0.5*0.9*30
@@ -144,5 +144,32 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
         @test flight.drift_m > 1
         @test flight.solution(motor.burn_time_s)[1] < 0  # weathercocks into the wind
         @test flight.solution(motor.burn_time_s)[2] == 0
+    end
+
+    @testset "Ficha de lançamento e análise de voo" begin
+        card = load_card(joinpath(ROOT, "data", "cards", "exemplo.toml"))
+        st = stability(card)
+        @test card.cg_m < st.cp_m < card.nose_length_m + card.body_length_m
+        air = air_at(standard_atmosphere(), 0.0)
+        @test 0.2 < drag_coefficient_at(card, 100.0, air) < 1.0
+        @test flutter_speed(card, air) > 0
+        @test RocketSim.recovery_temperature(288.15, 0.0) == 288.15
+
+        m = fly_mission(card)
+        tel = m.telemetry
+        @test issorted(tel.time_s)
+        @test tel.altitude_m[end] ≈ 0 atol=1e-6
+        @test maximum(tel.altitude_m) ≈ m.summary.apogee_m rtol=1e-3
+        @test tel.propellant_kg[1] ≈ 0.9
+        @test tel.propellant_kg[end] ≈ 0 atol=1e-9
+        @test m.summary.specific_impulse_s ≈ 170 atol=1
+        # Terminal velocity under the parachute: weight equals drag at the ground.
+        v = sqrt(2 * tel.mass_kg[end] * 9.80665 / (air.density_kg_m3 * card.chute_cd * π * card.chute_diameter_m^2 / 4))
+        @test m.summary.landing_speed_m_s ≈ v rtol=0.01
+        @test occursin("Verificações", mission_report(m))
+
+        fake(lat, lon; hours_ahead=0) = lat > 0 ? error("sem rede") : standard_atmosphere()
+        ranked, failed = rank_sites(card; fetcher=fake)
+        @test length(ranked) == 2 && length(failed) == 4
     end
 end

@@ -1,0 +1,35 @@
+# Ficha de lançamento de exemplo (foguete fictício). Unidades: metros e quilogramas.
+[foguete]
+nome = "Carcará 1 (exemplo)"
+motor = "EXEMPLO_FICTICIO_K.eng"
+massa_seca_kg = 5.0       # sem o motor
+cg_m = 0.95               # foguete carregado, a partir do bico
+
+[nariz]
+formato = "ogiva"         # conico, ogiva, parabolico, eliptico
+comprimento_m = 0.35
+
+[corpo]
+diametro_m = 0.10
+comprimento_m = 1.20      # sem o nariz
+espessura_m = 0.002
+material = "fibra_de_vidro"
+
+[aletas]
+quantidade = 4
+corda_raiz_m = 0.18
+corda_ponta_m = 0.08
+envergadura_m = 0.10
+enflechamento_m = 0.08
+posicao_m = 1.35          # bordo de ataque da raiz, a partir do bico
+espessura_m = 0.004
+material = "fibra_de_vidro"
+
+[paraquedas]
+diametro_m = 1.40
+cd = 1.5
+
+[lancamento]
+trilho_m = 2.5
+# latitude = -5.92        # opcional: usa a previsão do Open-Meteo
+# longitude = -35.16

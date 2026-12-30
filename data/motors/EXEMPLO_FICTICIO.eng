@@ -1,6 +1,6 @@
 ; EXEMPLO FICTÍCIO — curva inventada para testes de software, NÃO é motor comercial.
-; Formato RASP .eng: designação diâmetro(mm) comprimento(mm) delays prop(g) total(g)
-EXEMPLO_FICTICIO 24 100 P 20.0 35.0
+; Formato RASP .eng: designação diâmetro(mm) comprimento(mm) delays prop(kg) total(kg)
+EXEMPLO_FICTICIO 24 100 P 0.020 0.035
 0.00 0.0
 0.05 35.0
 0.10 55.0

@@ -18,8 +18,8 @@ struct MotorCurve
     burn_time_s::Float64
 end
 
-"""Parse a RASP `.eng` file. Header masses are conventionally in grams and
-geometry in millimetres; curve columns are time (s) and thrust (N).
+"""Parse a RASP `.eng` file. Header masses are in kilograms and
+geometry in millimetres (RASP format); curve columns are time (s) and thrust (N).
 The parser accepts comments/blank lines and rejects malformed or nonphysical data.
 RASP curves may omit the initial point: when the first time is positive, `(0, 0)`
 is inserted so that the first ramp counts towards thrust and total impulse."""
@@ -50,8 +50,8 @@ function load_eng(path::AbstractString)::MotorCurve
     all(thrust .>= 0) || error("Empuxo não pode ser negativo.")
     diameter = parse(Float64, header[2]) / 1000
     length_m = parse(Float64, header[3]) / 1000
-    propellant = parse(Float64, header[5]) / 1000
-    loaded = parse(Float64, header[6]) / 1000
+    propellant = parse(Float64, header[5])
+    loaded = parse(Float64, header[6])
     0 < propellant <= loaded || error("Massas do motor .eng inconsistentes.")
     diameter > 0 && length_m > 0 || error("Geometria do motor deve ser positiva.")
     impulse = zeros(length(times))

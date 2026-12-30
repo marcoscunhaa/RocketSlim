@@ -4,17 +4,18 @@
 Point-mass 3D ascent to apogee with drag and wind. State: `[x_east, y_north, h, vx, vy, vz]`,
 with `h` measured from the launch reference and the air sampled at site elevation + `h`.
 The rocket is vertical on the launch rail; after it, thrust follows the air-relative
-velocity (ideal weathercocking, no rotational dynamics). Drag coefficient is constant.
+velocity (ideal weathercocking, no rotational dynamics). `drag_coefficient` is a number
+or a function `(airspeed_m_s, air) -> Cd`.
 """
 function simulate_flight(motor::MotorCurve, cfg::VerticalConfig;
                          atmosphere::Atmosphere=standard_atmosphere(),
-                         diameter_m::Real=0.066, drag_coefficient::Real=0.5,
+                         diameter_m::Real=0.066, drag_coefficient=0.5,
                          rail_length_m::Real=1.0)
     cfg.dry_mass_kg > 0 || throw(ArgumentError("dry_mass_kg deve ser positivo"))
     cfg.gravity_m_s2 > 0 || throw(ArgumentError("gravity_m_s2 deve ser positivo"))
     cfg.max_time_s > motor.burn_time_s || throw(ArgumentError("max_time_s deve exceder a queima"))
     diameter_m > 0 || throw(ArgumentError("O diâmetro deve ser positivo"))
-    drag_coefficient >= 0 || throw(ArgumentError("O Cd não pode ser negativo"))
+    drag_coefficient isa Real && drag_coefficient < 0 && throw(ArgumentError("O Cd não pode ser negativo"))
     rail_length_m >= 0 || throw(ArgumentError("O trilho não pode ter comprimento negativo"))
 
     casing = motor.loaded_mass_kg - motor.propellant_mass_kg
@@ -40,7 +41,8 @@ function simulate_flight(motor::MotorCurve, cfg::VerticalConfig;
         dx, dy, dz = on_rail || speed < 1.0 ? (0.0, 0.0, 1.0) : (rx / speed, ry / speed, rz / speed)
         m = mass_at(t)
         thrust = thrust_at(motor, t) / m
-        k = 0.5 * air.density_kg_m3 * speed * drag_coefficient * area / m
+        cd = drag_coefficient isa Real ? drag_coefficient : drag_coefficient(speed, air)
+        k = 0.5 * air.density_kg_m3 * speed * cd * area / m
         ax = thrust * dx - k * rx
         ay = thrust * dy - k * ry
         az = thrust * dz - k * rz - cfg.gravity_m_s2

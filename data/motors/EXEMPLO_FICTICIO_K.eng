@@ -1,0 +1,8 @@
+; EXEMPLO FICTÍCIO — curva inventada para demonstração, NÃO é motor comercial.
+EXEMPLO_FICTICIO_K 54 400 P 0.90 1.70
+0.00 0.0
+0.05 850.0
+0.20 950.0
+1.00 880.0
+1.60 700.0
+2.00 0.0
