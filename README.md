@@ -106,4 +106,6 @@ A interface não altera o motor numérico. A Etapa 1 continua sendo um modelo de
 julia --project=. examples/app.jl
 ```
 
+Em **Ar e tempo**, escolha voo sem ar, atmosfera padrão ou a previsão do [Open-Meteo](https://open-meteo.com) para uma latitude e longitude (precisa de internet; uso gratuito apenas não comercial; dados sob CC BY 4.0). Com ar, a simulação calcula arrasto (Cd constante) e deriva pelo vento, como ponto de massa em 3D.
+
 Permite escolher o motor, a gravidade (Terra, Marte ou Lua), a massa seca, a altitude e a velocidade iniciais, com resultados e gráficos atualizados na hora. É possível fixar um voo como referência para comparar e salvar os gráficos (PNG) ou os dados (CSV) em `results/`. Para usar outros motores, coloque os arquivos `.eng` em `data/motors/` e abra a interface novamente. O programa continua rodando até a janela ser fechada.

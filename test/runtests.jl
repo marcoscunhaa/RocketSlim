@@ -103,4 +103,46 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
         @test thrust_at(motor, 0.05) ≈ 15.0
         @test motor.cumulative_impulse_Ns[end] ≈ 0.5*0.1*30 + 0.5*0.9*30
     end
+
+    @testset "Atmosfera padrão" begin
+        air = air_at(standard_atmosphere(), 0.0)
+        @test air.density_kg_m3 ≈ 1.225 atol=1e-3
+        @test air_at(standard_atmosphere(), 5000.0).pressure_Pa ≈ 54_020 rtol=1e-3
+    end
+
+    @testset "Open-Meteo: leitura da resposta" begin
+        hourly = Dict{String,Any}("time" => ["2026-12-30T12:00"], "temperature_2m" => [30.0],
+            "surface_pressure" => [1008.0], "wind_speed_10m" => [5.0], "wind_direction_10m" => [90.0])
+        for (level, z) in ((1000, 5.0), (925, 800.0), (850, 1500.0))
+            hourly["geopotential_height_$(level)hPa"] = [z]
+            hourly["temperature_$(level)hPa"] = [20.0]
+            hourly["wind_speed_$(level)hPa"] = [10.0]
+            hourly["wind_direction_$(level)hPa"] = [180.0]
+        end
+        atm = parse_openmeteo(RocketSim.JSON.json(Dict("elevation" => 20.0, "hourly" => hourly)))
+        @test atm.altitude_m == [30.0, 800.0, 1500.0]  # underground level skipped
+        @test atm.wind_east_m_s[1] ≈ -5.0              # from the east, blows west
+        @test atm.wind_north_m_s[2] ≈ 10.0             # from the south, blows north
+        @test atm.pressure_Pa[1] == 100_800.0
+        @test_throws ArgumentError parse_openmeteo("{\"reason\": \"erro\"}")
+        @test_throws ArgumentError RocketSim.openmeteo_url(91, 0)
+    end
+
+    @testset "Voo com arrasto e vento" begin
+        motor = load_eng(joinpath(ROOT, "data", "motors", "EXEMPLO_FICTICIO.eng"))
+        cfg = VerticalConfig(dry_mass_kg=0.6, max_time_s=120.0)
+        vacuum = simulate_vertical(motor, cfg)
+        calm = simulate_flight(motor, cfg; drag_coefficient=0.0)
+        @test calm.apogee_altitude_m ≈ vacuum.apogee_altitude_m rtol=1e-5
+        @test calm.drift_m == 0
+        dragged = simulate_flight(motor, cfg)
+        @test dragged.apogee_altitude_m < vacuum.apogee_altitude_m
+        base = standard_atmosphere()
+        windy = Atmosphere(base.altitude_m, base.temperature_K, base.pressure_Pa,
+                           fill(5.0, length(base.altitude_m)), base.wind_north_m_s, 0.0, "vento de oeste")
+        flight = simulate_flight(motor, cfg; atmosphere=windy)
+        @test flight.drift_m > 1
+        @test flight.solution(motor.burn_time_s)[1] < 0  # weathercocks into the wind
+        @test flight.solution(motor.burn_time_s)[2] == 0
+    end
 end
