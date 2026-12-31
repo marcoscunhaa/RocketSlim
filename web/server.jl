@@ -47,14 +47,51 @@ function weather_for(latitude, longitude, when, manual_wind, fetcher)
     end
 end
 
-function parse_when(value)
-    s = strip(string(value))
+"""
+Date and hour as written in a card: `2027-01-15T09:00`, `15/01/2027 09:00`, `hoje 14:00`
+or `amanha 09:00`. A date without hour means 09:00.
+"""
+function parse_when(value; today::Date=Dates.today())
+    s = lowercase(strip(string(value)))
     isempty(s) && return nothing
+    invalid() = throw(ArgumentError("Data e hora inválidas: '$s'. Exemplo: 15/01/2027 09:00"))
+    m = match(r"^(hoje|amanh[aã]|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/\d{4})(?:(?:\s+|t)(\d{1,2})(?:[:h](\d{2})?)?(?::\d{2}(?:\.\d+)?)?)?$", s)
+    m === nothing && invalid()
+    day, hour, minute = m.captures
     try
-        return DateTime(length(s) == 16 ? s * ":00" : s)
-    catch
-        throw(ArgumentError("Data e hora inválidas: use AAAA-MM-DDTHH:MM"))
+        date = if day == "hoje"
+            today
+        elseif startswith(day, "amanh")
+            today + Day(1)
+        elseif '/' in day
+            d, mo, y = parse.(Int, split(day, '/'))
+            Date(y, mo, d)
+        else
+            Date(parse.(Int, split(day, '-'))...)
+        end
+        return DateTime(date) + Hour(parse(Int, something(hour, "9"))) + Minute(parse(Int, something(minute, "0")))
+    catch err
+        err isa ArgumentError || rethrow()
+        invalid()
     end
+end
+
+"""Coordinates of a place name: known launch sites first, then the Open-Meteo geocoder."""
+function locate(name::AbstractString)
+    plain(x) = replace(lowercase(strip(x)), r"[áàâã]" => "a", r"[éê]" => "e", "í" => "i", r"[óôõ]" => "o", "ú" => "u", "ç" => "c")
+    wanted = plain(name)
+    for site in LAUNCH_SITES
+        length(wanted) >= 4 && occursin(wanted, plain(site.name)) &&
+            return (site.latitude, site.longitude, site.name)
+    end
+    query = join(isascii(c) && (isletter(c) || isdigit(c)) ? string(c) :
+                 join("%" * uppercase(string(b; base=16, pad=2)) for b in codeunits(string(c))) for c in strip(name))
+    buffer = IOBuffer()
+    RocketSim.Downloads.download("https://geocoding-api.open-meteo.com/v1/search?name=$query&count=1&language=pt", buffer; timeout=20)
+    found = get(JSON.parse(String(take!(buffer))), "results", nothing)
+    (found === nothing || isempty(found)) && throw(ArgumentError("Local '$name' não encontrado"))
+    r = first(found)
+    return (r["latitude"], r["longitude"], "$(r["name"]), $(get(r, "country", ""))")
 end
 
 # The motor comes from the upload or from data/motors; never from an arbitrary path.
@@ -159,7 +196,7 @@ csv_text(t) = sprint() do io
 end
 
 """Analyze an uploaded card. Returns the page data and a function that renders the GIF."""
-function analyze(body::AbstractDict; fetcher=fetch_weather)
+function analyze(body::AbstractDict; fetcher=fetch_weather, locator=locate)
     text = get(body, "card", nothing)
     example = get(body, "example", nothing)
     if example !== nothing
@@ -180,15 +217,35 @@ function analyze(body::AbstractDict; fetcher=fetch_weather)
         (x === nothing || !isfinite(x)) && throw(ArgumentError("O campo $k deve ser um número"))
         return x
     end
-    request = (motor=get(body, "motor", nothing),
-               latitude=number("latitude", get(site, "latitude", nothing)),
-               longitude=number("longitude", get(site, "longitude", nothing)),
-               when=parse_when(something(field("when"), get(site, "data_hora", ""))),
-               wind=number("wind", nothing))
-    return mktempdir() do dir
+    # What was typed in the page wins; otherwise the card decides.
+    latitude = number("latitude", get(site, "latitude", nothing))
+    longitude = number("longitude", get(site, "longitude", nothing))
+    place = get(site, "nome", nothing)
+    notes = String[]
+    if (latitude === nothing || longitude === nothing) && place !== nothing && field("wind") === nothing
+        try
+            latitude, longitude, place = locator(string(place))
+        catch err
+            err isa InterruptException && rethrow()
+            push!(notes, err isa ArgumentError ? "$(err.msg)." : "Não consegui localizar '$place' (sem acesso ao Open-Meteo).")
+        end
+    end
+    written = get(site, "data_hora", nothing)
+    written === nothing && haskey(site, "data") && (written = strip("$(site["data"]) $(get(site, "hora", ""))"))
+    when = parse_when(something(field("when"), written, ""))
+    (latitude === nothing || longitude === nothing) &&
+        push!(notes, "A carta não informa o local: use latitude e longitude, ou nome = \"cidade\".")
+    when === nothing && push!(notes, "A carta não informa a data: use data_hora = \"15/01/2027 09:00\".")
+
+    request = (; motor=get(body, "motor", nothing), latitude, longitude, when, wind=number("wind", nothing))
+    data, gif = mktempdir() do dir
         haskey(dict, "estagio") ? analyze_orbital(dict, request, fetcher, dir) :
                                   analyze_sounding(dict, request, fetcher, dir)
     end
+    append!(data["warnings"], notes)
+    data["used"] = Dict("latitude" => latitude, "longitude" => longitude, "place" => place,
+                        "when" => when === nothing ? nothing : Dates.format(when, "yyyy-mm-ddTHH:MM"))
+    return data, gif
 end
 
 # --- Minimal HTTP server, bound to this computer only --------------------------

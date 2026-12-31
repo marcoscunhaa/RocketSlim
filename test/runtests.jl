@@ -212,4 +212,23 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
                        "EXEMPLO_FICTICIO_K.eng" => "../../Project.toml")
         @test_throws ArgumentError RocketSimWeb.analyze(Dict{String,Any}("card" => card))
     end
+
+    @testset "Local e data lidos da carta" begin
+        today = Date(2026, 12, 30)
+        when(x) = RocketSimWeb.parse_when(x; today)
+        @test when("15/01/2027 09:30") == DateTime(2027, 1, 15, 9, 30)
+        @test when("2027-01-15T14:00") == DateTime(2027, 1, 15, 14)
+        @test when("amanhã 8h") == DateTime(2026, 12, 31, 8)
+        @test when("15/01/2027") == DateTime(2027, 1, 15, 9)
+        @test_throws ArgumentError when("31/02/2027")
+        @test_throws ArgumentError when("semana que vem")
+        @test RocketSimWeb.locate("alcantara")[3] == "Alcântara (MA)"
+
+        asked = []
+        calm(args...) = (push!(asked, args); (atmosphere=standard_atmosphere(), kind=:previsao))
+        data, _ = RocketSimWeb.analyze(Dict{String,Any}("example" => "sondagem"); fetcher=calm)
+        @test asked[1][1:2] == (-5.92, -35.16)
+        @test data["used"]["place"] == "Barreira do Inferno (RN)"
+        @test data["used"]["when"] !== nothing
+    end
 end

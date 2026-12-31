@@ -27,7 +27,7 @@ canvas{width:100%;display:block}.chart{margin:0;padding:12px}.chart div{display:
   <div id="drop" tabindex="0" role="button"><b id="files">Arraste a carta (.toml) e, se quiser, o motor (.eng)</b><div class="mute">ou clique para escolher</div></div>
   <input id="pick" type="file" accept=".toml,.eng" multiple hidden>
   <div class="row" style="margin-top:12px"><span class="mute">Exemplos:</span><button data-ex="sondagem">Foguete de sondagem</button><button data-ex="falcon1">Falcon 1 (orbital)</button></div></div>
- <div><h2>2 · Local e data <span class="mute">(vazio = o que está na carta)</span></h2>
+ <div><h2>2 · Local e data <span class="mute">(opcional: só para mudar a carta)</span></h2>
   <div class="grid two">
    <div><label for="latitude">Latitude</label><input id="latitude" placeholder="-5.92"></div>
    <div><label for="longitude">Longitude</label><input id="longitude" placeholder="-35.16"></div>
@@ -36,7 +36,7 @@ canvas{width:100%;display:block}.chart{margin:0;padding:12px}.chart div{display:
   <div class="row" style="margin-top:14px"><button id="go" class="primary">Analisar lançamento</button><span id="status" class="mute" aria-live="polite"></span></div></div>
 </section>
 <div id="out" hidden>
- <section class="card"><div class="row" style="justify-content:space-between"><div><h2 id="weather"></h2><div id="name" style="font-size:22px;font-weight:600"></div></div><span id="verdict" class="badge"></span></div><div id="warnings"></div></section>
+ <section class="card"><div class="row" style="justify-content:space-between"><div><h2 id="weather"></h2><div id="name" style="font-size:22px;font-weight:600"></div><div id="used" class="mute"></div></div><span id="verdict" class="badge"></span></div><div id="warnings"></div></section>
  <div class="grid kpis" id="kpis"></div>
  <section class="card" id="player"><div class="row"><button id="play" aria-label="Reproduzir ou pausar">▶</button><span id="clock"></span><input id="scrub" type="range" min="0" max="1000" value="1000" aria-label="Tempo de voo"><button id="csv">Baixar CSV</button><button id="gif">Gerar GIF</button></div></section>
  <section class="grid charts" id="charts" style="margin-top:18px"></section>
@@ -54,12 +54,16 @@ const $=id=>document.getElementById(id);let D=null,cardText=null,motorText=null,
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const fmt=x=>x==null?'—':Math.abs(x)<0.005?'0':Math.abs(x)>=100?x.toFixed(0):x.toFixed(2);
 const table=(id,head,rows)=>{const t=$(id);t.replaceChildren();[head,...rows].forEach((r,i)=>{const tr=el('tr');r.forEach(c=>tr.append(el(i?'td':'th',c)));t.append(tr)})};
-async function load(list){for(const f of list){const t=await f.text();if(f.name.toLowerCase().endsWith('.eng'))motorText=t;else{cardText=t;example=null}}
- $('files').textContent=[...list].map(f=>f.name).join(' + ')}
+const FIELDS=['latitude','longitude','when','wind'],HINTS=Object.fromEntries(FIELDS.map(k=>[k,$(k).placeholder]));
+const reset=()=>FIELDS.forEach(k=>{$(k).value='';$(k).placeholder=HINTS[k]});
+// Dropping a card is enough: it is analyzed right away with its own place and date.
+async function load(list){const files=[...list];if(!files.length)return;let card=false;
+ for(const f of files){const t=await f.text();if(f.name.toLowerCase().endsWith('.eng'))motorText=t;else{if(!files.some(x=>x.name.toLowerCase().endsWith('.eng')))motorText=null;cardText=t;example=null;card=true}}
+ if(card)reset();$('files').textContent=files.map(f=>f.name).join(' + ');$('pick').value='';if(cardText||example)run()}
 $('drop').onclick=()=>$('pick').click();$('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('pick').click()}};
 $('pick').onchange=e=>load(e.target.files);
 ['dragover','dragleave','drop'].forEach(n=>$('drop').addEventListener(n,e=>{e.preventDefault();$('drop').classList.toggle('on',n==='dragover');if(n==='drop')load(e.dataTransfer.files)}));
-document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>{example=b.dataset.ex;cardText=motorText=null;$('files').textContent='Exemplo: '+b.textContent;run()});
+document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>{example=b.dataset.ex;cardText=motorText=null;reset();$('files').textContent='Exemplo: '+b.textContent;run()});
 $('go').onclick=run;
 const post=(url,body)=>fetch(url,{method:'POST',headers:{'X-RocketSim':'1'},body});
 async function run(){if(!cardText&&!example){$('status').textContent='Envie uma carta ou escolha um exemplo.';return}
@@ -67,7 +71,9 @@ async function run(){if(!cardText&&!example){$('status').textContent='Envie uma 
  try{const body={card:cardText,motor:motorText,example};['latitude','longitude','when','wind'].forEach(k=>body[k]=$(k).value);
   const r=await post('/api/analyze',JSON.stringify(body)),j=await r.json();if(!r.ok)throw Error(j.error);D=j;show();$('status').textContent='Pronto.'}
  catch(e){$('out').hidden=true;$('status').textContent='⚠ '+e.message}finally{$('go').disabled=false}}
-function show(){$('out').hidden=false;$('name').textContent=D.name;$('weather').textContent='Clima: '+D.weather;
+function show(){$('out').hidden=false;const U=D.used;
+ $('used').textContent=[U.place,U.latitude!=null?(+U.latitude).toFixed(2)+', '+(+U.longitude).toFixed(2):null,U.when?U.when.replace(/(\d+)-(\d+)-(\d+)T/,'$3/$2/$1 às '):null].filter(Boolean).join(' · ');
+ ['latitude','longitude'].forEach(k=>$(k).placeholder=U[k]!=null?U[k]+' (usado)':HINTS[k]);$('name').textContent=D.name;$('weather').textContent='Clima: '+D.weather;
  $('verdict').textContent=D.ok?'Todas as verificações passaram':'Há verificações reprovadas';$('verdict').className='badge '+(D.ok?'ok':'bad');
  $('warnings').replaceChildren(...D.warnings.map(w=>el('div',w,'note')));
  $('kpis').replaceChildren(...D.kpis.map(([k,v])=>{const d=el('div',null,'card kpi');d.append(el('span',k),el('strong',v));return d}));

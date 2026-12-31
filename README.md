@@ -13,7 +13,14 @@ julia --project=. web/server.jl
 
 Abra <http://127.0.0.1:8050>, envie a carta de lançamento (`.toml`) e, se quiser, o motor (`.eng`), ou use um exemplo. O programa busca o clima do local e da data, simula e mostra telemetria animada, trajetória, verificações, o efeito do clima e, para o Falcon 1, a comparação com o voo real. O servidor só aceita conexões do próprio computador.
 
-Na carta, o local e a data ficam em `[lancamento]` (ou `[local]` nos veículos orbitais): `latitude`, `longitude` e `data_hora = "AAAA-MM-DDTHH:MM"` (hora local). A previsão alcança 15 dias à frente; antes de 2022 há vento apenas perto do solo.
+Ao soltar a carta, a análise começa sozinha. O local e a data ficam em `[lancamento]` (ou `[local]` nos veículos orbitais):
+
+```toml
+nome = "Natal"                  # ou latitude = -5.92 e longitude = -35.16
+data_hora = "15/01/2027 09:00"  # ou "2027-01-15T09:00", "hoje 14:00", "amanha 09:00"
+```
+
+A hora é a do local. A previsão alcança 15 dias à frente; antes de 2022 há vento apenas perto do solo.
 
 ## Requisitos
 

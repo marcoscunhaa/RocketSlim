@@ -31,6 +31,5 @@ cd = 1.5
 
 [lancamento]
 trilho_m = 2.5
-# latitude = -5.92        # opcional: usa a previsão do Open-Meteo
-# longitude = -35.16
-# data_hora = "2027-01-15T09:00"
+nome = "Barreira do Inferno"   # ou uma cidade; ou use latitude e longitude
+data_hora = "amanha 09:00"     # ou "15/01/2027 09:00"
